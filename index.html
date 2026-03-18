@@ -1,0 +1,223 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Oticon - Compatibilidad móvil directa</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; line-height: 1.45; }
+    .card { max-width: 760px; margin: 0 auto; border: 1px solid #ddd; border-radius: 16px; padding: 20px; }
+    .muted { color: #666; }
+    .hidden { display: none; }
+    .btn { display:inline-block; padding: 12px 16px; border-radius: 12px; text-decoration:none; background:#0066cc; color:#fff; margin:8px 8px 0 0; }
+    .btn.secondary { background:#e7e7e7; color:#111; }
+    pre { white-space: pre-wrap; word-break: break-word; background:#f6f8fa; padding:12px; border-radius:12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Oticon - Compatibilidad con tu móvil</h1>
+    <p id="status">Detectando tu dispositivo...</p>
+
+    <div id="appleBox" class="hidden">
+      <p class="muted">En iPhone/iPad abrimos la guía general y te dejamos accesos rápidos, porque iOS no expone el modelo exacto automáticamente.</p>
+      <a id="apple15plus" class="btn">iPhone 15 Plus</a>
+      <a id="apple15" class="btn">iPhone 15</a>
+      <a id="apple14" class="btn">iPhone 14</a>
+      <a id="appleGuide" class="btn secondary">Abrir guía general</a>
+    </div>
+
+    <div id="debugBox" class="hidden">
+      <h3>Debug</h3>
+      <pre id="debugText"></pre>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const BASE = 'https://www.oticon.es/support/compatibility-guide';
+  const statusEl = document.getElementById('status');
+  const appleBox = document.getElementById('appleBox');
+  const debugBox = document.getElementById('debugBox');
+  const debugText = document.getElementById('debugText');
+  const params = new URLSearchParams(location.search);
+  const DEBUG = params.has('debug');
+
+  const ua = navigator.userAgent || '';
+  const UA = ua.toUpperCase();
+  const isAndroid = /ANDROID/.test(UA);
+  const isIOS = /IPHONE|IPAD|IPOD/.test(UA) || (ua.includes('Mac') && 'ontouchend' in document);
+
+  function showDebug(obj) {
+    if (!DEBUG) return;
+    debugBox.classList.remove('hidden');
+    debugText.textContent = JSON.stringify(obj, null, 2);
+  }
+
+  function go(url) {
+    window.location.replace(url);
+  }
+
+  function buildDeviceUrl(deviceBrand, deviceModel) {
+    const url = new URL(BASE);
+    url.searchParams.set('deviceBrand', deviceBrand);
+    url.searchParams.set('deviceModel', deviceModel);
+    return url.toString();
+  }
+
+  function normalizeSpaces(s) {
+    return (s || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // Mapas exactos a los valores de deviceModel que usa Oticon España
+  function samsungDeviceModel(modelCode) {
+    const m = (modelCode || '').toUpperCase();
+    if (/SM-S921/.test(m)) return 'Galaxy S24';
+    if (/SM-S926/.test(m)) return 'Galaxy S24+';
+    if (/SM-S928/.test(m)) return 'Galaxy S24 Ultra';
+    if (/SM-S911/.test(m)) return 'Galaxy S23';
+    if (/SM-S916/.test(m)) return 'Galaxy S23+';
+    if (/SM-S918/.test(m)) return 'Galaxy S23 Ultra';
+    if (/SM-S901/.test(m)) return 'Galaxy S22';
+    if (/SM-S906/.test(m)) return 'Galaxy S22+';
+    if (/SM-S908/.test(m)) return 'Galaxy S22 Ultra';
+    if (/SM-F946/.test(m)) return 'Galaxy Z Fold5';
+    if (/SM-F731/.test(m)) return 'Galaxy Z Flip5';
+    if (/SM-F936/.test(m)) return 'Galaxy Z Fold4';
+    if (/SM-F721/.test(m)) return 'Galaxy Z Flip4';
+    if (/SM-A546/.test(m)) return 'Galaxy A54';
+    if (/SM-A536/.test(m)) return 'Galaxy A53';
+    if (/SM-A346/.test(m)) return 'Galaxy A34';
+    if (/SM-A336/.test(m)) return 'Galaxy A33';
+    if (/SM-A146/.test(m)) return 'Galaxy A14';
+    if (/SM-A066/.test(m)) return 'Galaxy A06 5G';
+    return null;
+  }
+
+  function googleDeviceModel(modelCodeOrName) {
+    const m = normalizeSpaces(modelCodeOrName).toUpperCase();
+    if (/PIXEL 8 PRO/.test(m)) return 'Pixel 8 Pro';
+    if (/PIXEL 8A/.test(m)) return 'Pixel 8a';
+    if (/PIXEL 8/.test(m)) return 'Pixel 8';
+    if (/PIXEL 7 PRO/.test(m)) return 'Pixel 7 Pro';
+    if (/PIXEL 7A/.test(m)) return 'Pixel 7a';
+    if (/PIXEL 7/.test(m)) return 'Pixel 7';
+    if (/PIXEL 6 PRO/.test(m)) return 'Pixel 6 Pro';
+    if (/PIXEL 6A/.test(m)) return 'Pixel 6a';
+    if (/PIXEL 6/.test(m)) return 'Pixel 6';
+    if (/PIXEL 5A/.test(m)) return 'Pixel 5a';
+    if (/PIXEL 5/.test(m)) return 'Pixel 5';
+    if (/PIXEL 4A 5G/.test(m)) return 'Pixel 4a 5G';
+    if (/PIXEL 4A/.test(m)) return 'Pixel 4a';
+    if (/PIXEL 4 XL/.test(m)) return 'Pixel 4 XL';
+    if (/PIXEL 4/.test(m)) return 'Pixel 4';
+    return null;
+  }
+
+  function xiaomiDeviceModel(modelCodeOrName) {
+    const m = normalizeSpaces(modelCodeOrName);
+    if (!m) return null;
+    // Si el navegador ya trae nombre comercial, lo reutilizamos
+    if (/REDMI|POCO|XIAOMI|MI /i.test(m)) return m;
+    return null;
+  }
+
+  function oneplusDeviceModel(modelCodeOrName) {
+    const m = normalizeSpaces(modelCodeOrName);
+    if (/ONEPLUS/i.test(m)) return m.replace(/^ONEPLUS\s*/i, '');
+    return null;
+  }
+
+  async function detectAndroid() {
+    let brand = null;
+    let rawModel = null;
+    let deviceBrand = null;
+    let deviceModel = null;
+    let clientHints = false;
+
+    try {
+      if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+        const data = await navigator.userAgentData.getHighEntropyValues(['model','brands']);
+        clientHints = true;
+        if (data.model) rawModel = data.model;
+        if (data.brands && data.brands.length) {
+          const brandsText = data.brands.map(b => (b.brand || '')).join(' ').toLowerCase();
+          if (brandsText.includes('samsung')) brand = 'Samsung';
+          else if (brandsText.includes('google')) brand = 'Google';
+          else if (brandsText.includes('xiaomi')) brand = 'Xiaomi';
+          else if (brandsText.includes('oneplus')) brand = 'OnePlus';
+          else if (brandsText.includes('oppo')) brand = 'OPPO';
+          else if (brandsText.includes('motorola')) brand = 'Motorola';
+          else if (brandsText.includes('huawei')) brand = 'Huawei';
+          else if (brandsText.includes('honor')) brand = 'HONOR';
+        }
+      }
+    } catch (e) {}
+
+    if (!brand) {
+      if (/SAMSUNG|SM-/.test(UA)) brand = 'Samsung';
+      else if (/PIXEL|GOOGLE/.test(UA)) brand = 'Google';
+      else if (/XIAOMI| MI |REDMI|POCO/.test(UA)) brand = 'Xiaomi';
+      else if (/ONEPLUS|CPH/.test(UA)) brand = 'OnePlus';
+      else if (/OPPO/.test(UA)) brand = 'OPPO';
+      else if (/MOTOROLA|MOTO|XT[0-9]+/.test(UA)) brand = 'Motorola';
+      else if (/HUAWEI/.test(UA)) brand = 'Huawei';
+      else if (/HONOR/.test(UA)) brand = 'HONOR';
+    }
+
+    if (!rawModel) {
+      const match = UA.match(/SM-[A-Z0-9]+|PIXEL ?[0-9A-Z]+|CPH[0-9]+|XT[0-9]+|M[0-9]{4}|V[0-9]{3,}|REDMI [A-Z0-9+ ]+|POCO [A-Z0-9+ ]+/);
+      if (match) rawModel = normalizeSpaces(match[0]);
+    }
+
+    if (brand === 'Samsung') {
+      deviceBrand = 'Samsung';
+      deviceModel = samsungDeviceModel(rawModel);
+    } else if (brand === 'Google') {
+      deviceBrand = 'Google';
+      deviceModel = googleDeviceModel(rawModel);
+    } else if (brand === 'Xiaomi') {
+      deviceBrand = 'Xiaomi';
+      deviceModel = xiaomiDeviceModel(rawModel);
+    } else if (brand === 'OnePlus') {
+      deviceBrand = 'OnePlus';
+      deviceModel = oneplusDeviceModel(rawModel);
+    }
+
+    showDebug({ ua, clientHints, brand, rawModel, deviceBrand, deviceModel });
+
+    if (deviceBrand && deviceModel) {
+      const finalUrl = buildDeviceUrl(deviceBrand, deviceModel);
+      statusEl.textContent = 'Abriendo la guía para ' + deviceBrand + ' ' + deviceModel;
+      go(finalUrl);
+      return;
+    }
+
+    // Fallback: si no tenemos modelo exacto, abrir guía general de España
+    statusEl.textContent = 'No hemos podido identificar el modelo exacto. Abriendo la guía general...';
+    go(BASE);
+  }
+
+  function setupApple() {
+    document.getElementById('apple15plus').href = buildDeviceUrl('Apple', 'iPhone 15 Plus');
+    document.getElementById('apple15').href = buildDeviceUrl('Apple', 'iPhone 15');
+    document.getElementById('apple14').href = buildDeviceUrl('Apple', 'iPhone 14');
+    document.getElementById('appleGuide').href = BASE;
+  }
+
+  if (isAndroid) {
+    detectAndroid();
+  } else if (isIOS) {
+    setupApple();
+    appleBox.classList.remove('hidden');
+    statusEl.textContent = 'iPhone o iPad detectado. Abriendo la guía general...';
+    setTimeout(() => go(BASE), 1200);
+  } else {
+    statusEl.textContent = 'Dispositivo no reconocido. Abriendo la guía general...';
+    go(BASE);
+  }
+})();
+</script>
+</body>
+</html>
